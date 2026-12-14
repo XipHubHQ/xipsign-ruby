@@ -82,6 +82,31 @@ class ClientTest < Minitest::Test
     end
   end
 
+  # Over http the key goes in the clear: by Ruby's own client and no proxy but one you set for this
+  # client, whatever adapter the app has and whatever proxy its environment names.
+  def test_over_http_the_key_goes_by_rubys_own_client_and_your_proxy_or_none
+    adapter = Faraday.default_adapter
+    proxy = ENV['http_proxy']
+    Faraday.default_adapter = :test
+    ENV['http_proxy'] = 'http://environment.example.com:3128'
+
+    %w[http://localhost:8080 http://127.0.0.1:3000 http://[::1]:3000].each do |address|
+      connection = XipSignSdk::Client.new(StandIn::KEY, base_url: address).api_client.connection
+
+      assert_equal Faraday::Adapter::NetHttp, connection.builder.adapter.klass, address
+      assert_nil connection.proxy, address
+    end
+    yours = XipSignSdk::Client.new(StandIn::KEY, base_url: 'http://localhost:8080') do |config|
+      config.proxy = 'http://yours.example.com:3128'
+    end
+    assert_equal 'yours.example.com', yours.api_client.connection.proxy.uri.host
+    usual = XipSignSdk::Client.new(StandIn::KEY).api_client.connection
+    assert_equal Faraday::Adapter::Test, usual.builder.adapter.klass
+  ensure
+    Faraday.default_adapter = adapter
+    ENV['http_proxy'] = proxy
+  end
+
   def test_each_request_carries_the_key_the_version_and_the_sdks_name
     stand_in = envelope_stand_in
 
@@ -288,6 +313,33 @@ class ClientTest < Minitest::Test
       assert_nil error.cause, body
       refute_includes shown(error), 'signature=example', body
     end
+  end
+
+  def test_a_member_of_another_json_type_is_not_read
+    envelope = Answers.envelope
+    page = JSON.parse(Contract.load.offered.find { |one| one[:id] == 'listEnvelopes' }[:example])
+    wrong = {
+      'a string for an integer' => envelope.merge('documents' => [envelope['documents'][0].merge('size_bytes' => '1')]),
+      'a number for a string' => envelope.merge('title' => 1),
+      'a word for a time' => envelope.merge('created_at' => 'tomorrow'),
+      'a day no month has' => envelope.merge('created_at' => '2026-02-30T14:02:11Z'),
+      'an object for a list' => envelope.merge('recipients' => envelope['recipients'][0]),
+      'a string for an object' => envelope.merge('sealed_copy' => 'copy'),
+      'nil in a list' => envelope.merge('recipients' => [nil])
+    }.map { |what, body| [what, body, ->(client) { client.get_envelope(ID) }] }
+    wrong << ['"false" for a boolean', page.merge('has_more' => 'false'), ->(client) { client.list_envelopes }]
+
+    wrong.each do |what, body, call|
+      error = failure_of { call.call(StandIn.answering(200, body).client) }
+
+      assert_includes error.message, "The answer couldn't be read.", what
+    end
+  end
+
+  def test_a_time_is_read_with_an_offset_and_a_fraction
+    stand_in = StandIn.answering(200, Answers.envelope('created_at' => '2026-12-10T09:02:11.5-05:00'))
+
+    assert_equal Time.utc(2026, 12, 10, 14, 2, 11.5r), stand_in.client.get_envelope(ID).created_at
   end
 
   def test_an_answer_that_gains_a_member_and_a_value_is_read

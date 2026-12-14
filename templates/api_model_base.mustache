@@ -6,42 +6,56 @@
 
 module {{moduleName}}
   class ApiModelBase
-    # The value read as the type.
+    # RFC 3339's date and date-time, the forms the API's document names.
+    FULL_DATE = /\d{4}-\d\d-\d\d/
+    DATE_TIME = /\A#{FULL_DATE}[Tt]([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)(\.\d+)?([Zz]|[+-]([01]\d|2[0-3]):[0-5]\d)\z/
+    private_constant :FULL_DATE, :DATE_TIME
+
+    # The value read as the type. A value of another JSON type is refused, never turned into one.
     def self._deserialize(type, value)
       case type.to_sym
       when :Time
-        Time.parse(value)
+        # Date refuses a day its month lacks, which Time would carry into the next.
+        Date.iso8601(_written(DATE_TIME, value)[0, 10])
+        Time.iso8601(value)
       when :Date
-        Date.parse(value)
+        Date.iso8601(_written(/\A#{FULL_DATE}\z/, value))
       when :String
-        value.to_s
+        _held(String, value)
       when :Integer
-        value.to_i
+        _held(Integer, value)
       when :Float
-        value.to_f
+        _held(Numeric, value).to_f
       when :Boolean
-        if value.to_s =~ /\A(true|t|yes|y|1)\z/i
-          true
-        else
-          false
-        end
+        raise TypeError unless [true, false].include?(value)
+
+        value
       when :Object
         # generic object (usually a Hash), return directly
         value
       when /\AArray<(?<inner_type>.+)>\z/
         inner_type = Regexp.last_match[:inner_type]
-        value.map { |v| _deserialize(inner_type, v) }
-      when /\AHash<(?<k_type>.+?), (?<v_type>.+)>\z/
-        k_type = Regexp.last_match[:k_type]
+        _held(Array, value).map { |v| _deserialize(inner_type, v) }
+      when /\AHash<.+?, (?<v_type>.+)>\z/
         v_type = Regexp.last_match[:v_type]
-        {}.tap do |hash|
-          value.each do |k, v|
-            hash[_deserialize(k_type, k)] = _deserialize(v_type, v)
-          end
-        end
+        _held(Hash, value).to_h { |k, v| [k.to_s, _deserialize(v_type, v)] }
       else # model
-        {{moduleName}}.const_get(type).build_from_hash(value)
+        {{moduleName}}.const_get(type).build_from_hash(_held(Hash, value))
       end
+    end
+
+    # The value where it is of the kind, and a TypeError where it isn't.
+    def self._held(kind, value)
+      raise TypeError unless value.is_a?(kind)
+
+      value
+    end
+
+    # The value where it is a String written in the form, and a TypeError where it isn't.
+    def self._written(form, value)
+      raise TypeError unless _held(String, value).match?(form)
+
+      value
     end
 
     def to_s

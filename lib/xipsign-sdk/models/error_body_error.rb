@@ -146,15 +146,10 @@ module XipSignSdk
       attributes = attributes.transform_keys(&:to_sym)
       transformed_hash = {}
       openapi_types.each_pair do |key, type|
-        if attributes.key?(attribute_map[key]) && attributes[attribute_map[key]].nil?
-          transformed_hash["#{key}"] = nil
-        elsif type =~ /\AArray<(.*)>/i
-          # A list member that isn't a list is left out.
-          if attributes[attribute_map[key]].is_a?(Array)
-            transformed_hash["#{key}"] = attributes[attribute_map[key]].map { |v| _deserialize($1, v) }
-          end
-        elsif !attributes[attribute_map[key]].nil?
+        if !attributes[attribute_map[key]].nil?
           transformed_hash["#{key}"] = _deserialize(type, attributes[attribute_map[key]])
+        elsif attributes.key?(attribute_map[key])
+          transformed_hash["#{key}"] = nil
         end
       end
       new(transformed_hash)

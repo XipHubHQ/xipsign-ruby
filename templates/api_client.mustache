@@ -81,7 +81,14 @@ module {{moduleName}}
     def build_connection
       Faraday.new(url: config.base_url, ssl: ssl_options, proxy: config.proxy) do |conn|
         config.configure_middleware(conn)
-        conn.adapter(Faraday.default_adapter)
+        if config.scheme == 'http'
+          # The key goes in the clear, so it goes by Ruby's own client, and through your proxy or
+          # none: an adapter on libcurl would take one from the environment, for this machine too.
+          conn.adapter(:net_http)
+          conn.proxy = config.proxy
+        else
+          conn.adapter(Faraday.default_adapter)
+        end
         config.configure_connection(conn)
       end
     end

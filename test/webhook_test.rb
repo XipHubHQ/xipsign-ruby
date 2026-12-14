@@ -50,6 +50,23 @@ class WebhookTest < Minitest::Test
     end
   end
 
+  def test_a_signed_event_with_a_member_of_another_json_type_is_refused
+    one = CASES.find { |held| held.key?('event') }
+    body = one['body'].sub(/"size_bytes":(\d+)/, '"size_bytes":"\1"')
+    refute_equal one['body'], body
+    key = one['secrets'].first.delete_prefix('whsec_').unpack1('m0')
+    content = [one['headers']['webhook-id'], one['headers']['webhook-timestamp'], body].join('.')
+    headers = one['headers'].merge('webhook-signature' => "v1,#{[OpenSSL::HMAC.digest('SHA256', key, content)].pack('m0')}")
+
+    Time.stub(:now, Time.at(one['now'])) do
+      error = assert_raises(XipSignSdk::WebhookVerificationError) do
+        XipSignSdk.verify_webhook(body, headers, one['secrets'].first)
+      end
+
+      assert_equal :body_invalid, error.reason
+    end
+  end
+
   def test_a_header_that_is_no_utf8_is_refused_like_any_other
     one = CASES.find { |held| held.key?('event') }
     {

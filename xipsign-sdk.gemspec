@@ -21,5 +21,5 @@ Gem::Specification.new do |spec|
   spec.files = Dir['lib/**/*.rb'] + %w[LICENSE README.md]
   spec.require_paths = ['lib']
 
-  spec.add_dependency 'faraday', '>= 2.0', '< 3.0'
+  spec.add_dependency 'faraday', '>= 2.0.1', '< 3.0'
 end
