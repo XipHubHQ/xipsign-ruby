@@ -1,0 +1,32 @@
+{{! openapi-generator 7.17.0's Ruby template of this name, changed for this SDK. Its license is in THIRD-PARTY-NOTICES.md. }}
+=begin
+{{> api_info}}
+
+=end
+
+module {{moduleName}}
+  class ApiError < StandardError
+    attr_reader :code, :response_body
+
+    def initialize(arg = nil)
+      if arg.is_a? Hash
+        super(arg[:message])
+
+        arg.each do |k, v|
+          instance_variable_set "@#{k}", v
+        end
+      else
+        super arg
+        @message = arg
+      end
+    end
+
+    def to_s
+      message
+    end
+
+    def message
+      [@message, ("HTTP status code: #{code}" if code), ("Response body: #{response_body}" if response_body)].compact.join("\n")
+    end
+  end
+end

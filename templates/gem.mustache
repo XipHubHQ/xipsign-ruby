@@ -1,0 +1,43 @@
+{{! openapi-generator 7.17.0's Ruby template of this name, changed for this SDK. Its license is in THIRD-PARTY-NOTICES.md. }}
+=begin
+{{> api_info}}
+
+=end
+
+# Common files
+require '{{gemName}}/api_client'
+require '{{gemName}}/api_error'
+require '{{gemName}}/api_model_base'
+require '{{gemName}}/version'
+require '{{gemName}}/configuration'
+require '{{gemName}}/config'
+require '{{gemName}}/api_version'
+
+# Models
+{{#models}}
+{{#model}}
+{{^parent}}
+require '{{gemName}}/{{modelPackage}}/{{classFilename}}'
+{{/parent}}
+{{/model}}
+{{/models}}
+{{#models}}
+{{#model}}
+{{#parent}}
+require '{{gemName}}/{{modelPackage}}/{{classFilename}}'
+{{/parent}}
+{{/model}}
+{{/models}}
+
+# APIs
+{{#apiInfo}}
+{{#apis}}
+require '{{importPath}}'
+{{/apis}}
+{{/apiInfo}}
+
+# The SDK's own files
+require '{{gemName}}/reads_answers'
+require '{{gemName}}/client'
+require '{{gemName}}/unprinted'
+require '{{gemName}}/webhook'
