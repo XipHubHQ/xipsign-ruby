@@ -16,12 +16,14 @@ module XipSignSdk
       ApiError.refusal_in(response_body)
     end
 
-    # The API's refusal a body reads as, by its schema, or nil.
+    # The API's refusal a body reads as, or nil: an error whose code, message and request_id are each
+    # text, which the model would otherwise make of any value.
     #
     # @api private
     def self.refusal_in(body)
       answer = JSON.parse(body.to_s.dup.force_encoding(Encoding::UTF_8))
-      return nil unless answer.is_a?(Hash) && answer['error'].is_a?(Hash)
+      error = answer.is_a?(Hash) && answer['error']
+      return nil unless error.is_a?(Hash) && error.values_at('code', 'message', 'request_id').all?(String)
 
       ErrorBody.build_from_hash(answer)
     rescue StandardError

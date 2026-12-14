@@ -26,8 +26,9 @@ module XipSignSdk
       message
     end
 
+    # An answer is quoted in no message, since one from in front of the API is not the API's.
     def message
-      [@message, ("HTTP status code: #{code}" if code), ("Response body: #{response_body}" if response_body)].compact.join("\n")
+      [@message, ("HTTP status code: #{code}" if code)].compact.join("\n")
     end
   end
 end

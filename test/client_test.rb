@@ -3,7 +3,7 @@
 # The client: it starts only with a key a header can carry, sends its key to the API alone, keeps
 # it out of everything printed or logged, follows no redirect, reads what the API answers, and
 # answers a failure with one error, which keeps the API's refusal and the status and nothing else
-# of an answer.
+# of an answer, and quotes no answer in its message.
 
 require 'test_helper'
 require 'logger'
@@ -219,13 +219,17 @@ class ClientTest < Minitest::Test
     assert_equal 'unauthorized', error.refusal.error.code
     assert_equal ID, error.refusal.error.request_id
     assert_equal REFUSAL, error.response_body
+    assert_equal 'HTTP status code: 401', error.message
+    refute_includes shown(error), 'The API key is not valid.'
     refute_includes shown(error), 'example-key'
   end
 
   def test_an_answer_that_is_no_refusal_leaves_nothing_but_its_status
     bodies = [
       '', 'null', '[]', '{}', '<html>signature=example</html>', '{"message":"signature=example"}',
-      '{"error":{"code":"signature=example"}}', '{"error":"signature=example"}', "#{REFUSAL} signature=example"
+      '{"error":{"code":"signature=example"}}', '{"error":"signature=example"}', "#{REFUSAL} signature=example",
+      '{"error":{"code":"a","message":1,"request_id":"signature=example"}}',
+      '{"error":{"code":{"a":"signature=example"},"message":"b","request_id":"c"}}'
     ]
     [301, 307, 400, 401, 404, 429, 500, 502, 503].each do |status|
       bodies.each do |body|
@@ -234,6 +238,7 @@ class ClientTest < Minitest::Test
         error = failure_of { stand_in.client.get_envelope(ID) }
 
         assert_equal status, error.code, body
+        assert_equal "HTTP status code: #{status}", error.message, body
         assert_nil error.refusal, body
         assert_nil error.response_body, body
         assert_nil error.cause, body
