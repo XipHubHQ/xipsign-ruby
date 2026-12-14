@@ -75,6 +75,12 @@ module XipSignSdk
       end
 
       unsigned = env.request_headers
+      # The client's key would take the place of one a call brought, and the call would act in the
+      # client's org without a word. Faraday has made every spelling of the name one by here.
+      if unsigned.key?('Authorization')
+        raise ArgumentError, 'A call takes no key of its own: make a new XipSignSdk::Client for each key.'
+      end
+
       begin
         env.request_headers = unsigned.dup
         @sign.call(env.request_headers)

@@ -118,6 +118,39 @@ class ClientTest < Minitest::Test
     assert_equal "xipsign-ruby/#{XipSignSdk::VERSION}", headers['User-Agent']
   end
 
+  def test_a_call_that_brings_a_key_of_its_own_is_refused_before_anything_is_sent
+    other = "xipsign_key_test_#{'1' * 32}"
+    refused = 'A call takes no key of its own: make a new XipSignSdk::Client for each key.'
+    body = XipSignSdk::CreateEnvelope.new(title: 'a', documents: [], recipients: [], expires_at: Answers::AT)
+    stand_in = envelope_stand_in
+    client = stand_in.client
+    calls = ['Authorization', 'authorization', 'AUTHORIZATION', :Authorization, :authorization].map do |name|
+      [name, -> { client.create_envelope('one', body, header_params: { name => "Bearer #{other}" }) }]
+    end
+    theirs = stand_in.client
+    theirs.api_client.default_headers['authorization'] = "Bearer #{other}"
+    calls << ['a header of every call', -> { theirs.get_envelope(ID) }]
+
+    calls.each do |name, call|
+      error = assert_raises(ArgumentError, name.to_s, &call)
+
+      assert_equal refused, error.message, name.to_s
+      assert_nil error.cause, name.to_s
+      [StandIn::KEY, other].each { |key| refute_includes shown(error), key, name.to_s }
+    end
+    assert_empty stand_in.requests
+  end
+
+  def test_a_call_still_takes_other_headers
+    stand_in = envelope_stand_in
+
+    stand_in.client.get_envelope(ID, header_params: { 'X-Request-Source' => 'closing' })
+
+    sent = stand_in.requests.first
+    assert_equal 'closing', sent.headers['X-Request-Source']
+    assert_equal "Bearer #{StandIn::KEY}", sent.headers['Authorization']
+  end
+
   def test_the_settings_send_the_key_to_no_other_address
     stand_in = envelope_stand_in
     client = stand_in.client do |config|
