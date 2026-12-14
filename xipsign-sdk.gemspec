@@ -18,7 +18,7 @@ Gem::Specification.new do |spec|
     'bug_tracker_uri' => 'https://xipsign.com/contact'
   }
   spec.required_ruby_version = '>= 3.3'
-  spec.files = Dir['lib/**/*.rb'] + %w[LICENSE THIRD-PARTY-NOTICES.md README.md]
+  spec.files = Dir['lib/**/*.rb'] + %w[LICENSE README.md]
   spec.require_paths = ['lib']
 
   spec.add_dependency 'faraday', '>= 2.0', '< 3.0'
