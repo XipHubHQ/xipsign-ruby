@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# How every ApiClient reads an answer, and what a failed call raises: the API's own refusal and the
-# status, and nothing else of any answer.
+# How every ApiClient reads an answer, and what a failed call raises: the status, and the API's own
+# refusal with its headers, and nothing else of any answer.
 
 require 'json'
 
@@ -49,7 +49,9 @@ module XipSignSdk
     # An answer that isn't a success is raised.
     def answered_otherwise(response)
       body = response.body.to_s
-      raise ApiError.new(code: response.status, response_body: (body if ApiError.refusal_in(body)))
+      refused = ApiError.refusal_in(body)
+      raise ApiError.new(code: response.status, response_headers: (response.headers if refused),
+                         response_body: (body if refused))
     end
   end
 

@@ -50,6 +50,25 @@ class WebhookTest < Minitest::Test
     end
   end
 
+  def test_a_header_that_is_no_utf8_is_refused_like_any_other
+    one = CASES.find { |held| held.key?('event') }
+    {
+      'webhook-id' => :signature_mismatch,
+      'webhook-timestamp' => :timestamp_invalid,
+      'webhook-signature' => :signature_mismatch
+    }.each do |name, reason|
+      headers = one['headers'].merge(name => "v1,\xff")
+
+      Time.stub(:now, Time.at(one['now'])) do
+        error = assert_raises(XipSignSdk::WebhookVerificationError, name) do
+          XipSignSdk.verify_webhook(one['body'], headers, one['secrets'].first)
+        end
+
+        assert_equal reason, error.reason, name
+      end
+    end
+  end
+
   def test_a_refusal_holds_neither_the_secret_nor_the_body
     one = CASES.find { |held| held['reason'] == 'signature_mismatch' }
 

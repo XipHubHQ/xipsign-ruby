@@ -76,11 +76,12 @@ module XipSignSdk
 
       def header(headers, name)
         values = if headers.is_a?(Hash)
-                   headers.select { |key, _| key.to_s.casecmp?(name) }.sort_by { |key, _| key.to_s }.map { |_, v| v }
+                   headers.select { |key, _| key.to_s.b.casecmp?(name) }.sort_by { |key, _| key.to_s }.map { |_, v| v }
                  else
                    [headers && headers[name]]
                  end
-        values.flatten.compact.join(' ')
+        # As bytes, since a header that is no UTF-8 is refused like any other that is wrong.
+        values.flatten.compact.map { |value| value.to_s.b }.join(' ')
       end
 
       def signed?(keys, content, signature)

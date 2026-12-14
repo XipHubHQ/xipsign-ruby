@@ -7,7 +7,9 @@ API version: 2026-09-26
 
 module XipSignSdk
   class ApiError < StandardError
-    attr_reader :code, :response_body
+    # The status, and, where the answer is the API's refusal, its headers, Retry-After among them, and
+    # its body.
+    attr_reader :code, :response_headers, :response_body
 
     def initialize(arg = nil)
       if arg.is_a? Hash

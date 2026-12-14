@@ -2,8 +2,8 @@
 
 # The client: it starts only with a key a header can carry, sends its key to the API alone, keeps
 # it out of everything printed or logged, follows no redirect, reads what the API answers, and
-# answers a failure with one error, which keeps the API's refusal and the status and nothing else
-# of an answer, and quotes no answer in its message.
+# answers a failure with one error, which keeps the status, and the API's refusal with its headers,
+# and nothing else of an answer, and quotes no answer in its message.
 
 require 'test_helper'
 require 'logger'
@@ -224,6 +224,17 @@ class ClientTest < Minitest::Test
     refute_includes shown(error), 'example-key'
   end
 
+  def test_a_refusals_headers_say_how_long_to_wait
+    [429, 503].each do |status|
+      stand_in = StandIn.answering(status, REFUSAL, { 'Retry-After' => '30' })
+
+      error = failure_of { stand_in.client.get_envelope(ID) }
+
+      assert_equal '30', error.response_headers['Retry-After']
+      assert_equal "HTTP status code: #{status}", error.message
+    end
+  end
+
   def test_an_answer_that_is_no_refusal_leaves_nothing_but_its_status
     bodies = [
       '', 'null', '[]', '{}', '<html>signature=example</html>', '{"message":"signature=example"}',
@@ -240,6 +251,7 @@ class ClientTest < Minitest::Test
         assert_equal status, error.code, body
         assert_equal "HTTP status code: #{status}", error.message, body
         assert_nil error.refusal, body
+        assert_nil error.response_headers, body
         assert_nil error.response_body, body
         assert_nil error.cause, body
         refute_includes shown(error), 'signature=example', body
