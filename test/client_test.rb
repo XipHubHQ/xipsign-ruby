@@ -300,9 +300,10 @@ class ClientTest < Minitest::Test
 
   def test_an_answer_that_cant_be_read_is_quoted_by_no_error
     trailed = "#{JSON.generate(Answers.envelope)} signature=example"
+    listed = "#{JSON.generate(Answers.envelope)},\"signature=example\""
     no_time = JSON.generate(Answers.envelope('created_at' => 'signature=example'))
     no_title = JSON.generate(Answers.envelope.except('title').merge('note' => 'signature=example'))
-    ['<html>signature=example</html>', trailed, no_time, no_title, '', 'null', '"signature=example"'].each do |body|
+    ['<html>signature=example</html>', trailed, listed, no_time, no_title, '', 'null', '"signature=example"'].each do |body|
       stand_in = StandIn.answering(200, body)
 
       error = failure_of { stand_in.client.get_envelope(ID) }

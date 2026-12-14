@@ -34,9 +34,9 @@ module XipSignSdk
   # What the SDK does in the generated ApiClient's place, whose reading would give back nil, with no
   # error, for an empty answer, null and some others that are none.
   module ReadsAnswers
-    # Every answer is a JSON object.
+    # Every answer is one JSON object. The generator's reading would take the first of several.
     def deserialize(response, return_type)
-      raise TypeError unless response.body.to_s.lstrip.start_with?('{')
+      raise TypeError unless JSON.parse(response.body.to_s.dup.force_encoding(Encoding::UTF_8)).is_a?(Hash)
 
       super
     rescue StandardError
