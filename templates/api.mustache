@@ -1,0 +1,110 @@
+{{! openapi-generator 7.17.0's Ruby template of this name, changed for this SDK. Its license is in THIRD-PARTY-NOTICES.md. }}
+=begin
+{{> api_info}}
+
+=end
+
+require 'cgi'
+
+module {{moduleName}}
+{{#operations}}
+  class {{classname}}
+    attr_accessor :api_client
+
+    def initialize(api_client = ApiClient.default)
+      @api_client = api_client
+    end
+{{#operation}}
+
+    {{#summary}}
+    # {{{.}}}
+    {{/summary}}
+    {{#notes}}
+    # {{{.}}}
+    {{/notes}}
+{{#allParams}}
+{{#required}}
+    # @param {{paramName}} [{{{dataType}}}]{{#description}} {{{.}}}{{/description}}
+{{/required}}
+{{/allParams}}
+{{#allParams}}
+{{^required}}
+    # @option opts [{{{dataType}}}] :{{paramName}}{{#description}} {{{.}}}{{/description}}{{#defaultValue}} (default {{{.}}}){{/defaultValue}}
+{{/required}}
+{{/allParams}}
+    # @return [{{{returnType}}}{{^returnType}}nil{{/returnType}}]
+    def {{operationId}}({{#allParams}}{{#required}}{{paramName}}, {{/required}}{{/allParams}}opts = {})
+      {{#returnType}}data, _status_code, _headers = {{/returnType}}{{operationId}}_with_http_info({{#allParams}}{{#required}}{{paramName}}, {{/required}}{{/allParams}}opts)
+      {{#returnType}}data{{/returnType}}{{^returnType}}nil{{/returnType}}
+    end
+
+    {{#summary}}
+    # {{{.}}}
+    {{/summary}}
+    {{#notes}}
+    # {{{.}}}
+    {{/notes}}
+{{#allParams}}
+{{#required}}
+    # @param {{paramName}} [{{{dataType}}}]{{#description}} {{{.}}}{{/description}}
+{{/required}}
+{{/allParams}}
+{{#allParams}}
+{{^required}}
+    # @option opts [{{{dataType}}}] :{{paramName}}{{#description}} {{{.}}}{{/description}}{{#defaultValue}} (default {{{.}}}){{/defaultValue}}
+{{/required}}
+{{/allParams}}
+    # @return [Array<({{{returnType}}}{{^returnType}}nil{{/returnType}}, Integer, Hash)>] {{#returnType}}{{{.}}} data{{/returnType}}{{^returnType}}nil{{/returnType}}, response status code and response headers
+    def {{operationId}}_with_http_info({{#allParams}}{{#required}}{{paramName}}, {{/required}}{{/allParams}}opts = {})
+      {{#pathParams}}
+      # An empty part, "." or ".." would send this call to another route.
+      {{paramName}}_part = CGI.escape({{paramName}}.to_s)
+      fail ArgumentError, '{{operationId}} needs an {{paramName}}.' if ['', '.', '..'].include?({{paramName}}_part)
+
+      {{/pathParams}}
+      local_var_path = '{{{path}}}'{{#pathParams}}.sub('{' + '{{baseName}}' + '}', {{paramName}}_part){{/pathParams}}
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+      {{#queryParams}}
+      {{#required}}
+      query_params[:'{{{baseName}}}'] = {{{paramName}}}
+      {{/required}}
+      {{^required}}
+      query_params[:'{{{baseName}}}'] = opts[:'{{{paramName}}}'] unless opts[:'{{{paramName}}}'].nil?
+      {{/required}}
+      {{/queryParams}}
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      {{#hasProduces}}
+      header_params['Accept'] = @api_client.select_header_accept([{{#produces}}'{{{mediaType}}}'{{^-last}}, {{/-last}}{{/produces}}]) unless header_params['Accept']
+      {{/hasProduces}}
+      {{#hasConsumes}}
+      content_type = @api_client.select_header_content_type([{{#consumes}}'{{{mediaType}}}'{{^-last}}, {{/-last}}{{/consumes}}])
+      header_params['Content-Type'] = content_type unless content_type.nil?
+      {{/hasConsumes}}
+      {{#headerParams}}
+      {{#required}}
+      header_params[{{#lambdaFixHeaderKey}}:'{{{baseName}}}'{{/lambdaFixHeaderKey}}] = {{{paramName}}}
+      {{/required}}
+      {{^required}}
+      header_params[{{#lambdaFixHeaderKey}}:'{{{baseName}}}'{{/lambdaFixHeaderKey}}] = opts[:'{{{paramName}}}'] unless opts[:'{{{paramName}}}'].nil?
+      {{/required}}
+      {{/headerParams}}
+
+      post_body = {{#bodyParam}}@api_client.object_to_http_body({{#required}}{{{paramName}}}{{/required}}{{^required}}opts[:'{{{paramName}}}']{{/required}}){{/bodyParam}}{{^bodyParam}}nil{{/bodyParam}}
+
+      new_options = opts.merge(
+        :header_params => header_params,
+        :query_params => query_params,
+        :body => post_body,
+        :return_type => {{#returnType}}'{{{.}}}'{{/returnType}}{{^returnType}}nil{{/returnType}}
+      )
+
+      @api_client.call_api(:{{httpMethod}}, local_var_path, new_options)
+    end
+{{/operation}}
+  end
+{{/operations}}
+end
