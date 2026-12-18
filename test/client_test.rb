@@ -415,8 +415,9 @@ class ClientTest < Minitest::Test
   end
 
   def test_a_time_is_sent_in_the_apis_form_with_its_own_offset
-    { Time.utc(2027, 1, 9, 14, 2, 11) => '2027-01-09T14:02:11.000Z',
-      Time.new(2027, 1, 9, 9, 2, 11, '-05:00') => '2027-01-09T09:02:11.000-05:00' }.each do |time, written|
+    # Pairs, since two times of one instant are one key of a Hash.
+    [[Time.utc(2027, 1, 9, 14, 2, 11), '2027-01-09T14:02:11.000Z'],
+     [Time.new(2027, 1, 9, 9, 2, 11, '-05:00'), '2027-01-09T09:02:11.000-05:00']].each do |time, written|
       stand_in = as_documented('createEnvelopeFromTemplate')
       body = XipSignSdk::CreateEnvelopeFromTemplate.new(title: 'a', recipients: [], expires_at: time)
 

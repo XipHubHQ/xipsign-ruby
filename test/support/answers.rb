@@ -17,7 +17,7 @@ module Answers
     {
       'id' => ID,
       'title' => 'Closing agreement, 12 Alder Court',
-      'status' => 'waiting',
+      'status' => 'sent',
       'seal_failure' => nil,
       'sealed_copy' => nil,
       'routing' => 'in_order',
@@ -26,7 +26,7 @@ module Answers
       'documents' => [{ 'id' => ID, 'name' => 'Closing agreement.pdf', 'content_type' => 'application/pdf',
                         'size_bytes' => 1, 'sha256' => '0' * 64 }],
       'recipients' => [{ 'id' => ID, 'order' => 1, 'name' => 'Jordan Reyes', 'email' => 'jordan.reyes@example.com',
-                         'role' => 'signer', 'status' => 'waiting', 'signed_at' => nil, 'declined_at' => nil,
+                         'role' => 'signer', 'status' => 'pending', 'signed_at' => nil, 'declined_at' => nil,
                          'decline_reason' => nil }]
     }.merge(changed)
   end
