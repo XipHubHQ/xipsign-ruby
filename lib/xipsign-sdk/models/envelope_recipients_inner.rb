@@ -20,13 +20,21 @@ module XipSignSdk
 
     attr_accessor :role
 
+    attr_accessor :host_email
+
     attr_accessor :status
 
     attr_accessor :signed_at
 
+    attr_accessor :approved_at
+
     attr_accessor :declined_at
 
     attr_accessor :decline_reason
+
+    attr_accessor :handed_off_at
+
+    attr_accessor :handed_off_to
 
     # Attribute mapping from ruby-style variable name to JSON key.
     def self.attribute_map
@@ -36,10 +44,14 @@ module XipSignSdk
         :'name' => :'name',
         :'email' => :'email',
         :'role' => :'role',
+        :'host_email' => :'host_email',
         :'status' => :'status',
         :'signed_at' => :'signed_at',
+        :'approved_at' => :'approved_at',
         :'declined_at' => :'declined_at',
-        :'decline_reason' => :'decline_reason'
+        :'decline_reason' => :'decline_reason',
+        :'handed_off_at' => :'handed_off_at',
+        :'handed_off_to' => :'handed_off_to'
       }
     end
 
@@ -61,19 +73,27 @@ module XipSignSdk
         :'name' => :'String',
         :'email' => :'String',
         :'role' => :'String',
+        :'host_email' => :'String',
         :'status' => :'String',
         :'signed_at' => :'Time',
+        :'approved_at' => :'Time',
         :'declined_at' => :'Time',
-        :'decline_reason' => :'String'
+        :'decline_reason' => :'String',
+        :'handed_off_at' => :'Time',
+        :'handed_off_to' => :'String'
       }
     end
 
     # List of attributes with nullable: true
     def self.openapi_nullable
       Set.new([
+        :'host_email',
         :'signed_at',
+        :'approved_at',
         :'declined_at',
-        :'decline_reason'
+        :'decline_reason',
+        :'handed_off_at',
+        :'handed_off_to'
       ])
     end
 
@@ -119,6 +139,12 @@ module XipSignSdk
         self.role = nil
       end
 
+      if attributes.key?(:'host_email')
+        self.host_email = attributes[:'host_email']
+      else
+        fail ArgumentError, 'EnvelopeRecipientsInner needs host_email.'
+      end
+
       if attributes.key?(:'status')
         self.status = attributes[:'status']
       else
@@ -131,6 +157,12 @@ module XipSignSdk
         fail ArgumentError, 'EnvelopeRecipientsInner needs signed_at.'
       end
 
+      if attributes.key?(:'approved_at')
+        self.approved_at = attributes[:'approved_at']
+      else
+        fail ArgumentError, 'EnvelopeRecipientsInner needs approved_at.'
+      end
+
       if attributes.key?(:'declined_at')
         self.declined_at = attributes[:'declined_at']
       else
@@ -141,6 +173,18 @@ module XipSignSdk
         self.decline_reason = attributes[:'decline_reason']
       else
         fail ArgumentError, 'EnvelopeRecipientsInner needs decline_reason.'
+      end
+
+      if attributes.key?(:'handed_off_at')
+        self.handed_off_at = attributes[:'handed_off_at']
+      else
+        fail ArgumentError, 'EnvelopeRecipientsInner needs handed_off_at.'
+      end
+
+      if attributes.key?(:'handed_off_to')
+        self.handed_off_to = attributes[:'handed_off_to']
+      else
+        fail ArgumentError, 'EnvelopeRecipientsInner needs handed_off_to.'
       end
     end
 
@@ -195,10 +239,14 @@ module XipSignSdk
           name == o.name &&
           email == o.email &&
           role == o.role &&
+          host_email == o.host_email &&
           status == o.status &&
           signed_at == o.signed_at &&
+          approved_at == o.approved_at &&
           declined_at == o.declined_at &&
-          decline_reason == o.decline_reason
+          decline_reason == o.decline_reason &&
+          handed_off_at == o.handed_off_at &&
+          handed_off_to == o.handed_off_to
     end
 
     def eql?(o)
@@ -207,7 +255,7 @@ module XipSignSdk
 
     # Calculates hash code according to all attributes.
     def hash
-      [id, order, name, email, role, status, signed_at, declined_at, decline_reason].hash
+      [id, order, name, email, role, host_email, status, signed_at, approved_at, declined_at, decline_reason, handed_off_at, handed_off_to].hash
     end
 
     # @param [Hash] attributes

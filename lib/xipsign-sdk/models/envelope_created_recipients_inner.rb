@@ -20,6 +20,8 @@ module XipSignSdk
 
     attr_accessor :role
 
+    attr_accessor :host_email
+
     # Attribute mapping from ruby-style variable name to JSON key.
     def self.attribute_map
       {
@@ -27,7 +29,8 @@ module XipSignSdk
         :'order' => :'order',
         :'name' => :'name',
         :'email' => :'email',
-        :'role' => :'role'
+        :'role' => :'role',
+        :'host_email' => :'host_email'
       }
     end
 
@@ -48,13 +51,15 @@ module XipSignSdk
         :'order' => :'Integer',
         :'name' => :'String',
         :'email' => :'String',
-        :'role' => :'String'
+        :'role' => :'String',
+        :'host_email' => :'String'
       }
     end
 
     # List of attributes with nullable: true
     def self.openapi_nullable
       Set.new([
+        :'host_email'
       ])
     end
 
@@ -98,6 +103,12 @@ module XipSignSdk
         self.role = attributes[:'role']
       else
         self.role = nil
+      end
+
+      if attributes.key?(:'host_email')
+        self.host_email = attributes[:'host_email']
+      else
+        fail ArgumentError, 'EnvelopeCreatedRecipientsInner needs host_email.'
       end
     end
 
@@ -144,7 +155,8 @@ module XipSignSdk
           order == o.order &&
           name == o.name &&
           email == o.email &&
-          role == o.role
+          role == o.role &&
+          host_email == o.host_email
     end
 
     def eql?(o)
@@ -153,7 +165,7 @@ module XipSignSdk
 
     # Calculates hash code according to all attributes.
     def hash
-      [id, order, name, email, role].hash
+      [id, order, name, email, role, host_email].hash
     end
 
     # @param [Hash] attributes

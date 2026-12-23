@@ -50,21 +50,80 @@ class WebhookTest < Minitest::Test
     end
   end
 
-  def test_a_signed_event_with_a_member_of_another_json_type_is_refused
+  # What verify_webhook answers for a body signed as a taken case's is, with its secret, at its time.
+  def verified(body)
     one = CASES.find { |held| held.key?('event') }
-    body = one['body'].sub(/"size_bytes":(\d+)/, '"size_bytes":"\1"')
-    refute_equal one['body'], body
     key = one['secrets'].first.delete_prefix('whsec_').unpack1('m0')
     content = [one['headers']['webhook-id'], one['headers']['webhook-timestamp'], body].join('.')
     headers = one['headers'].merge('webhook-signature' => "v1,#{[OpenSSL::HMAC.digest('SHA256', key, content)].pack('m0')}")
 
-    Time.stub(:now, Time.at(one['now'])) do
-      error = assert_raises(XipSignSdk::WebhookVerificationError) do
-        XipSignSdk.verify_webhook(body, headers, one['secrets'].first)
-      end
+    Time.stub(:now, Time.at(one['now'])) { XipSignSdk.verify_webhook(body, headers, one['secrets'].first) }
+  end
 
-      assert_equal :body_invalid, error.reason
+  def test_a_signed_event_with_a_member_of_another_json_type_is_refused
+    one = CASES.find { |held| held.key?('event') }
+    body = one['body'].sub(/"size_bytes":(\d+)/, '"size_bytes":"\1"')
+    refute_equal one['body'], body
+
+    error = assert_raises(XipSignSdk::WebhookVerificationError) { verified(body) }
+
+    assert_equal :body_invalid, error.reason
+  end
+
+  # An event of a recipient's turn tells which recipient, and an event of an envelope none.
+  def test_an_event_of_a_recipients_turn_answers_its_recipient
+    document = Contract.load
+    document.webhooks.each_key do |name|
+      example = JSON.parse(document.webhook_examples[name])
+      recipient = example['data']['recipient_id']
+
+      event = verified(JSON.generate(example))
+
+      assert_equal name, event.type
+      if name.start_with?('recipient.')
+        refute_nil recipient, name
+        assert_equal recipient, event.recipient_id, name
+        assert_equal recipient, event.to_hash[:data][:recipient_id], name
+      else
+        assert_nil event.recipient_id, name
+        refute event.to_hash[:data].key?(:recipient_id), name
+      end
     end
+  end
+
+  def test_a_later_events_recipient_is_read_and_an_event_without_one_is_not_refused
+    example = JSON.parse(Contract.load.webhook_examples['recipient.signed'])
+    data = example['data']
+
+    later = verified(JSON.generate(example.merge('type' => 'recipient.shelved')))
+
+    assert_equal 'recipient.shelved', later.type
+    assert_equal data['recipient_id'], later.recipient_id
+    [data.except('recipient_id'), data.merge('recipient_id' => nil), data.merge('recipient_id' => 7)].each do |changed|
+      event = verified(JSON.generate(example.merge('data' => changed)))
+
+      assert_nil event.recipient_id, changed['recipient_id'].inspect
+      assert_instance_of XipSignSdk::Envelope, event.data
+    end
+  end
+
+  def test_events_of_two_recipients_turns_are_not_alike
+    example = JSON.parse(Contract.load.webhook_examples['recipient.signed'])
+    other = example.merge('data' => example['data'].merge('recipient_id' => Answers::ID))
+
+    assert_equal verified(JSON.generate(example)), verified(JSON.generate(example))
+    refute_equal verified(JSON.generate(example)), verified(JSON.generate(other))
+  end
+
+  def test_an_event_with_values_the_sdk_does_not_know_is_read
+    example = JSON.parse(Contract.load.webhook_examples['envelope.completed'])
+    recipient = example['data']['recipients'][0].merge('role' => 'witness', 'status' => 'waiting')
+    data = example['data'].merge('status' => 'shelved', 'recipients' => [recipient])
+
+    event = verified(JSON.generate(example.merge('type' => 'envelope.shelved', 'data' => data)))
+
+    assert_equal %w[envelope.shelved shelved witness waiting],
+                 [event.type, event.data.status, event.data.recipients[0].role, event.data.recipients[0].status]
   end
 
   def test_a_header_that_is_no_utf8_is_refused_like_any_other
