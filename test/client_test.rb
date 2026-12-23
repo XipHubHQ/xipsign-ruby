@@ -151,22 +151,25 @@ class ClientTest < Minitest::Test
     assert_equal "Bearer #{StandIn::KEY}", sent.headers['Authorization']
   end
 
-  def test_the_settings_send_the_key_to_no_other_address
-    stand_in = envelope_stand_in
-    client = stand_in.client do |config|
-      config.scheme = 'http'
-      config.host = 'api.example.com'
-      config.base_path = '/elsewhere'
+  def test_the_settings_send_the_key_or_token_to_no_other_address
+    [StandIn::KEY, 'example-token'].each do |credential|
+      stand_in = envelope_stand_in
+      client = stand_in.client(credential) do |config|
+        config.scheme = 'http'
+        config.host = 'api.example.com'
+        config.base_path = '/elsewhere'
+      end
+
+      client.get_envelope(ID)
+
+      assert_equal ["https://api.xipsign.com/envelopes/#{ID}"], stand_in.requests.map(&:url), credential
     end
-
-    client.get_envelope(ID)
-
-    assert_equal ["https://api.xipsign.com/envelopes/#{ID}"], stand_in.requests.map(&:url)
   end
 
-  def test_a_request_changed_to_another_address_goes_without_the_key
-    %w[http://api.xipsign.com https://api.xipsign.com.example.com https://api.xipsign.com:8443
-       https://example.com].each do |address|
+  def test_a_request_changed_to_another_address_goes_without_the_key_or_token
+    addresses = %w[http://api.xipsign.com https://api.xipsign.com.example.com https://api.xipsign.com:8443
+                   https://example.com]
+    [StandIn::KEY, 'example-token'].product(addresses).each do |credential, address|
       stand_in = envelope_stand_in
       elsewhere = Class.new(Faraday::Middleware) do
         define_method(:call) do |env|
@@ -175,7 +178,7 @@ class ClientTest < Minitest::Test
         end
       end
 
-      stand_in.client { |config| config.use(elsewhere) }.get_envelope(ID)
+      stand_in.client(credential) { |config| config.use(elsewhere) }.get_envelope(ID)
 
       assert_nil stand_in.requests.first.headers['Authorization'], address
     end
@@ -214,20 +217,22 @@ class ClientTest < Minitest::Test
     end
   end
 
-  def test_a_logger_of_yours_never_sees_the_key
-    log = StringIO.new
-    stand_in = envelope_stand_in
-    client = stand_in.client('example-key') do |config|
-      config.configure_faraday_connection do |connection|
-        connection.response(:logger, Logger.new(log), headers: true, bodies: true)
+  def test_a_logger_of_yours_never_sees_the_key_or_token
+    %w[example-key example-token].each do |credential|
+      log = StringIO.new
+      stand_in = envelope_stand_in
+      client = stand_in.client(credential) do |config|
+        config.configure_faraday_connection do |connection|
+          connection.response(:logger, Logger.new(log), headers: true, bodies: true)
+        end
       end
+
+      client.get_envelope(ID)
+
+      assert_equal "Bearer #{credential}", stand_in.requests.first.headers['Authorization']
+      assert_includes log.string, 'api.xipsign.com'
+      refute_includes log.string, credential
     end
-
-    client.get_envelope(ID)
-
-    assert_equal 'Bearer example-key', stand_in.requests.first.headers['Authorization']
-    assert_includes log.string, 'api.xipsign.com'
-    refute_includes log.string, 'example-key'
   end
 
   def test_a_connected_apps_token_goes_as_a_key_does_and_no_print_or_error_shows_it
@@ -432,22 +437,25 @@ class ClientTest < Minitest::Test
 
   def test_each_kind_of_field_and_what_a_signer_fills_in_are_sent_as_the_document_takes_them
     document = Contract.load
-    at = { recipient: 0, document: 0, page: 1, x: 72, y: 640, width: 180, height: 48 }
+    # A field's recipient, document and shown_when field count from 1.
+    at = { recipient: 1, document: 1, page: 1, x: 72, y: 640, width: 180, height: 48 }
     extras = {
       'signature' => {}, 'initials' => {}, 'date' => {}, 'name' => {},
       'text' => { value: 'Unit 4' },
       'checkbox' => { value: true },
-      'attachment' => { label: 'Proof of address', shown_when: { field: 5, checked: true } }
+      'attachment' => { label: 'Proof of address', shown_when: { field: 6, checked: true } }
     }
     fields = extras.map { |kind, extra| XipSignSdk::CreateEnvelopeFieldsInner.new(at.merge(extra, kind: kind)) }
     envelope = XipSignSdk::CreateEnvelope.new(
       title: 'a',
       documents: [{ name: 'a.pdf', content_type: 'application/pdf', content_base64: 'JVBERg==' }],
-      recipients: [{ name: 'Jordan Reyes', email: 'jordan.reyes@example.com', role: 'approver' }],
+      recipients: [{ name: 'Jordan Reyes', email: 'jordan.reyes@example.com', role: 'signer' },
+                   { name: 'Alex Kim', email: 'alex.kim@example.com', role: 'approver' }],
       fields: fields,
       expires_at: Answers::AT
     )
     filled = XipSignSdk::SignSigningRequest.new(
+      instruction: 'Sign the closing agreement.',
       fields: [XipSignSdk::SignSigningRequestFieldsInner.new(field: ID, text: 'Unit 4'),
                XipSignSdk::SignSigningRequestFieldsInner.new(field: ID, checked: false)]
     )
@@ -463,6 +471,48 @@ class ClientTest < Minitest::Test
                  JSON.parse(signing.requests.first.body)['fields']
   end
 
+  def test_a_recipients_host_is_sent_with_an_envelope_and_from_a_template
+    document = Contract.load
+    recipient = { name: 'Jordan Reyes', email: 'jordan.reyes@example.com', host_email: 'alex.kim@example.com' }
+    envelope = XipSignSdk::CreateEnvelope.new(
+      title: 'a',
+      documents: [{ name: 'a.pdf', content_type: 'application/pdf', content_base64: 'JVBERg==' }],
+      recipients: [XipSignSdk::CreateEnvelopeRecipientsInner.new(recipient)],
+      expires_at: Answers::AT
+    )
+    templated = XipSignSdk::CreateEnvelopeFromTemplate.new(
+      title: 'a',
+      recipients: [XipSignSdk::CreateEnvelopeFromTemplateRecipientsInner.new(recipient)],
+      expires_at: Answers::AT
+    )
+    sending = as_documented('createEnvelope')
+    filling = as_documented('createEnvelopeFromTemplate')
+
+    sending.client.create_envelope('a', envelope)
+    filling.client.create_envelope_from_template(ID, 'a', templated)
+
+    { 'createEnvelope' => sending, 'createEnvelopeFromTemplate' => filling }.each do |id, stand_in|
+      sent = stand_in.requests.first
+      assert_equal [id, []], document.read_request(sent, XipSignSdk::API_VERSION)
+      assert_equal 'alex.kim@example.com', JSON.parse(sent.body)['recipients'][0]['host_email'], id
+    end
+  end
+
+  def test_a_recipients_host_approval_and_hand_over_are_read
+    recipient = Answers.envelope['recipients'][0]
+    approver = recipient.merge('role' => 'approver', 'status' => 'approved', 'approved_at' => Answers::AT)
+    handed = recipient.merge('status' => 'handed_off', 'host_email' => 'alex.kim@example.com',
+                             'handed_off_at' => Answers::AT, 'handed_off_to' => ID)
+    stand_in = StandIn.answering(200, Answers.envelope('recipients' => [approver, handed]))
+
+    approved, passed = stand_in.client.get_envelope(ID).recipients
+
+    at = Time.utc(2026, 12, 10, 14, 2, 11)
+    assert_equal ['approver', 'approved', at], [approved.role, approved.status, approved.approved_at]
+    assert_equal ['handed_off', 'alex.kim@example.com', at, ID],
+                 [passed.status, passed.host_email, passed.handed_off_at, passed.handed_off_to]
+  end
+
   # The document's example of a signing request, with what it shows as filled in set to these values.
   def signing_request_with(*values)
     operation = Contract.load.offered.find { |one| one[:id] == 'getSigningRequest' }
@@ -474,6 +524,16 @@ class ClientTest < Minitest::Test
   def filled_values(*values)
     stand_in = StandIn.answering(200, signing_request_with(*values))
     stand_in.client.get_signing_request(ID).filled.map(&:value)
+  end
+
+  def test_a_fields_kind_added_later_is_read
+    request = signing_request_with({ 'kind' => 'text', 'text' => 'a' })
+    request['fields'][0]['kind'] = 'stamp'
+    request['filled'][0]['kind'] = 'stamp'
+
+    read = StandIn.answering(200, request).client.get_signing_request(ID)
+
+    assert_equal %w[stamp stamp], [read.fields[0].kind, read.filled[0].kind]
   end
 
   def test_what_is_filled_in_is_read_by_its_kind
@@ -517,6 +577,16 @@ class ClientTest < Minitest::Test
 
       assert_includes error.message, "The answer couldn't be read.", value.inspect
     end
+  end
+
+  def test_a_subclass_of_a_model_that_holds_a_credential_prints_it_as_the_model_does
+    mine = Class.new(XipSignSdk::SealedCopyDownload).build_from_hash(
+      'url' => ELSEWHERE, 'expires_at' => Answers::AT, 'size_bytes' => 1, 'sha256' => '0' * 64,
+      'sealed_at' => Answers::AT
+    )
+
+    refute_includes mine.inspect, 'signature=example'
+    assert_includes mine.to_json, 'signature=example'
   end
 
   def test_the_credentials_a_signing_request_and_a_new_webhook_carry_are_not_printed

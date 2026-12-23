@@ -12,6 +12,8 @@ require 'time'
 
 class ContractTest < Minitest::Test
   ID = Answers::ID
+  # An access token of a shape a header carries, which opens nothing.
+  TOKEN = 'example-token'
 
   # The model each operation answers with.
   ANSWERS = {
@@ -82,6 +84,13 @@ class ContractTest < Minitest::Test
     assert_equal offered.map { |id| method_of(id) }.sort, generated.sort
   end
 
+  def test_the_calls_that_take_a_connected_apps_token_are_these_six
+    taking = Contract.load.offered.select { |operation| operation[:takes_token] }
+
+    assert_equal %w[createWebhook deleteWebhook getConnection getSigningRequest listSigningRequests signSigningRequest],
+                 taking.map { |operation| operation[:id] }.sort
+  end
+
   def test_the_version_the_sdk_names_is_the_one_xip_version_takes
     document = Contract.load
 
@@ -97,13 +106,14 @@ class ContractTest < Minitest::Test
     document.offered.each do |operation|
       id = operation[:id]
       stand_in = StandIn.answering(operation[:success], operation[:example])
+      credential = operation[:takes_token] ? TOKEN : StandIn::KEY
 
-      answered = all.fetch(id).call(stand_in.client, operation[:request_example])
+      answered = all.fetch(id).call(stand_in.client(credential), operation[:request_example])
 
       assert_instance_of ANSWERS.fetch(id), answered, id
       assert_equal 1, stand_in.requests.size, id
       sent = stand_in.requests.first
-      assert_equal "Bearer #{StandIn::KEY}", sent.headers['Authorization'], id
+      assert_equal "Bearer #{credential}", sent.headers['Authorization'], id
       assert_equal [id, []], document.read_request(sent, XipSignSdk::API_VERSION), id
       assert_empty document.read_answer(operation, operation[:success], operation[:example]), id
     end

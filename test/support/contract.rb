@@ -39,7 +39,7 @@ class Contract
   # The operations the SDK offers: each one a bearer token can call, an org's API key or the access
   # token of a connected app, by the document's security.
   def offered
-    operations.select { |one| one[:takes_bearer] }
+    operations.select { |one| one[:takes_key] || one[:takes_token] }
   end
 
   # Reads a request, as the stand-in kept it, against the document, `version` the version its
@@ -215,7 +215,8 @@ class Contract
       id: entry['operationId'],
       method: method.upcase,
       path: route,
-      takes_bearer: [[{ 'bearerAuth' => [] }], [{ 'appToken' => [] }]].include?(security),
+      takes_key: security == [{ 'bearerAuth' => [] }],
+      takes_token: security == [{ 'appToken' => [] }],
       parameters: given.to_h { |parameter| [[parameter['in'], parameter['name']], parameter] }.values,
       names: route.scan(/\{([^}]+)\}/).flatten,
       pattern: Regexp.new("\\A#{parts.join('([^/]+)')}\\z"),

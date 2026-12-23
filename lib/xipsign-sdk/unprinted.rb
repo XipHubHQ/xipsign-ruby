@@ -19,7 +19,9 @@ module XipSignSdk
     }.freeze
 
     def inspect
-      "#<#{self.class.name} #{Unprinted.hidden(to_hash, CREDENTIALS.fetch(self.class))}>"
+      # By what the value is, so that a subclass of yours prints as its model does.
+      names = CREDENTIALS.find { |model, _| is_a?(model) }.last
+      "#<#{self.class.name} #{Unprinted.hidden(to_hash, names)}>"
     end
 
     alias to_s inspect
