@@ -3,8 +3,9 @@
 module XipSignSdk
   # The address of a sealed copy, a signing session, a draft's preparing page or a signing request's
   # document is its own credential, which reads or opens what it names with no key, and so is a new
-  # webhook's signing secret, so inspect and to_s, which p, pp and puts use, print it as *. to_hash and
-  # to_json keep it, and so does a logger that writes JSON.
+  # webhook's signing secret, so inspect and to_s, which p, pp and puts use, print it as *. to_hash,
+  # to_json and to_yaml keep it, and so does whatever reads a model's instance variables itself, a
+  # logger that writes JSON among them.
   module Unprinted
     # Each model that holds a credential, with the names it holds them under, in itself or in a model
     # it holds. A webhook's own url is where it is sent, and no credential.
