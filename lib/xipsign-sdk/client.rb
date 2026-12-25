@@ -70,6 +70,7 @@ module XipSignSdk
     end
 
     def call(env)
+      check_values(env.request_headers)
       url = env.url
       unless [url.scheme, url.host, url.port] == [@address.scheme.downcase, @address.host, @address.port]
         return @app.call(env)
@@ -88,6 +89,21 @@ module XipSignSdk
         @app.call(env)
       ensure
         env.request_headers = unsigned
+      end
+    end
+
+    private
+
+    # Each header's value is printable ASCII, from the space to the tilde, which is what the API
+    # takes, or nothing is sent: a line break in one would end the header and start another, and not
+    # every adapter refuses it. What is read is what would be sent, byte by byte. The words name the
+    # header, as a request writes its name, and never its value.
+    def check_values(headers)
+      headers.each do |name, value|
+        next if value.to_s.b.match?(/\A[ -~]*\z/n)
+
+        written = name.split('-').map(&:capitalize).join('-')
+        raise ArgumentError, "#{written} needs printable ASCII, with no line break in it."
       end
     end
   end

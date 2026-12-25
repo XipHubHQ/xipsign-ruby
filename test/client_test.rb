@@ -280,6 +280,71 @@ class ClientTest < Minitest::Test
     assert_empty stand_in.requests
   end
 
+  # The seven calls that take an Idempotency-Key, by their names.
+  KEY_CALLS = {
+    'create_draft' => ->(c, key) { c.create_draft(key, nil) },
+    'create_envelope' => ->(c, key) { c.create_envelope(key, nil) },
+    'create_envelope_from_template' => ->(c, key) { c.create_envelope_from_template(ID, key, nil) },
+    'create_signing_session' => ->(c, key) { c.create_signing_session(ID, key, nil) },
+    'create_webhook' => ->(c, key) { c.create_webhook(key, nil) },
+    'sign_signing_request' => ->(c, key) { c.sign_signing_request(ID, key, nil) },
+    'void_envelope' => ->(c, key) { c.void_envelope(ID, key) }
+  }.freeze
+
+  # A line break inside a key, one at its end, a character past ASCII, a tab, and the one character
+  # past the tilde.
+  UNSENDABLE_KEYS = ["order-17\r\nX-Added: 1", "order-17\n", "commande-d\u00e9j\u00e0", "order\t17",
+                     "order-17\u007f"].freeze
+
+  # The stand-in's adapter checks no header, so this holds whatever adapter an app sends with. The
+  # words are the whole message, so it holds nothing of the key.
+  def test_a_key_that_is_not_printable_ascii_is_refused_and_nothing_is_sent
+    refused = 'Idempotency-Key needs printable ASCII, with no line break in it.'
+    stand_in = envelope_stand_in
+    client = stand_in.client
+
+    KEY_CALLS.each do |name, call|
+      UNSENDABLE_KEYS.each do |key|
+        error = assert_raises(ArgumentError, "#{name} #{key.inspect}") { call.call(client, key) }
+
+        assert_equal refused, error.message, "#{name} #{key.inspect}"
+        assert_nil error.cause
+      end
+    end
+
+    assert_empty stand_in.requests
+  end
+
+  # The space and the tilde are the first and the last character a key may hold, and a key in quotes
+  # is sent with its quotes.
+  def test_a_key_of_printable_ascii_is_sent_as_it_is
+    ['"order 17"', 'order-17 ~'].each do |key|
+      stand_in = StandIn.answering(401, REFUSAL)
+
+      failure_of { stand_in.client.void_envelope(ID, key) }
+
+      assert_equal key, stand_in.requests.first.headers['Idempotency-Key']
+    end
+  end
+
+  def test_every_other_header_is_held_to_the_same_rule_one_from_a_middleware_of_yours_too
+    stand_in = envelope_stand_in
+    brought = assert_raises(ArgumentError) do
+      stand_in.client.get_envelope(ID, header_params: { 'X-Request-Source' => "closing\nX-Added: 1" })
+    end
+    adds = Class.new(Faraday::Middleware) do
+      define_method(:call) do |env|
+        env.request_headers['X-Added'] = "closing\r\n"
+        @app.call(env)
+      end
+    end
+    added = assert_raises(ArgumentError) { stand_in.client { |config| config.use(adds) }.get_envelope(ID) }
+
+    assert_equal 'X-Request-Source needs printable ASCII, with no line break in it.', brought.message
+    assert_equal 'X-Added needs printable ASCII, with no line break in it.', added.message
+    assert_empty stand_in.requests
+  end
+
   def test_a_redirect_is_not_followed
     stand_in = StandIn.answering(302, '', { 'Location' => 'https://api.example.com/envelopes' })
 
