@@ -3,9 +3,9 @@
 # it is generated from, openapi-generator 7.17.0 generates the client from that with
 # openapi-generator.yaml and the changed templates in templates/, and this script writes
 # api_version.rb from the document's info.version and server. Nothing it writes is edited by hand.
-# config.rb, client.rb, reads_answers.rb, unprinted.rb and webhook.rb are the SDK's own, which it
-# leaves as they are. The generator is openapi-generator-cli on the PATH or, where
-# OPENAPI_GENERATOR_JAR names one, that jar run by java. Nothing is fetched.
+# config.rb, client.rb, reads_answers.rb, unprinted.rb, by_kind.rb, recipient_event.rb and
+# webhook.rb are the SDK's own, which it leaves as they are. The generator is openapi-generator-cli
+# on the PATH or, where OPENAPI_GENERATOR_JAR names one, that jar run by java. Nothing is fetched.
 set -eu
 cd "$(dirname "$0")/.."
 

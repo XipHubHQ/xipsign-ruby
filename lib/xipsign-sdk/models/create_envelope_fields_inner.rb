@@ -26,7 +26,11 @@ module XipSignSdk
 
     attr_accessor :height
 
+    attr_accessor :shown_when
+
     attr_accessor :value
+
+    attr_accessor :label
 
     # Attribute mapping from ruby-style variable name to JSON key.
     def self.attribute_map
@@ -39,7 +43,9 @@ module XipSignSdk
         :'y' => :'y',
         :'width' => :'width',
         :'height' => :'height',
-        :'value' => :'value'
+        :'shown_when' => :'shown_when',
+        :'value' => :'value',
+        :'label' => :'label'
       }
     end
 
@@ -64,14 +70,16 @@ module XipSignSdk
         :'y' => :'Integer',
         :'width' => :'Integer',
         :'height' => :'Integer',
-        :'value' => :'Object'
+        :'shown_when' => :'CreateEnvelopeFieldsInnerShownWhen',
+        :'value' => :'Object',
+        :'label' => :'String'
       }
     end
 
     # List of attributes with nullable: true
     def self.openapi_nullable
       Set.new([
-        :'value'
+        :'value',
       ])
     end
 
@@ -135,8 +143,16 @@ module XipSignSdk
         self.height = nil
       end
 
+      if attributes.key?(:'shown_when')
+        self.shown_when = attributes[:'shown_when']
+      end
+
       if attributes.key?(:'value')
         self.value = attributes[:'value']
+      end
+
+      if attributes.key?(:'label')
+        self.label = attributes[:'label']
       end
     end
 
@@ -208,7 +224,9 @@ module XipSignSdk
           y == o.y &&
           width == o.width &&
           height == o.height &&
-          value == o.value
+          shown_when == o.shown_when &&
+          value == o.value &&
+          label == o.label
     end
 
     def eql?(o)
@@ -217,7 +235,7 @@ module XipSignSdk
 
     # Calculates hash code according to all attributes.
     def hash
-      [kind, recipient, document, page, x, y, width, height, value].hash
+      [kind, recipient, document, page, x, y, width, height, shown_when, value, label].hash
     end
 
     # @param [Hash] attributes

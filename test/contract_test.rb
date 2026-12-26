@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Each of the SDK's calls sends the request the API's document asks for: its method and path on the
-# document's server, the key as a bearer token, the version, and every parameter and body as the
-# document's schemas take them. Each request a call sends is read against the document itself. The
+# document's server, the client's key or token as a bearer token, the version, and every parameter
+# and body as the document's schemas take them. Each request a call sends is read against the document itself. The
 # stand-in answers each with the document's own example, which the SDK reads. A member the document
 # requires is taken as null where the document lets it be null, and refused otherwise, as a missing
 # one is.
@@ -12,6 +12,8 @@ require 'time'
 
 class ContractTest < Minitest::Test
   ID = Answers::ID
+  # An access token of a shape a header carries, which opens nothing.
+  TOKEN = 'example-token'
 
   # The model each operation answers with.
   ANSWERS = {
@@ -20,10 +22,17 @@ class ContractTest < Minitest::Test
     'createEnvelopeFromTemplate' => XipSignSdk::EnvelopeCreated,
     'createSigningSession' => XipSignSdk::SigningSession,
     'convertDocument' => XipSignSdk::ConvertedDocument,
+    'createWebhook' => XipSignSdk::WebhookCreated,
+    # Answers nothing: a 204.
+    'deleteWebhook' => NilClass,
+    'getConnection' => XipSignSdk::Connection,
     'getEnvelope' => XipSignSdk::Envelope,
     'getSealedCopy' => XipSignSdk::SealedCopyDownload,
+    'getSigningRequest' => XipSignSdk::SigningRequest,
     'listEnvelopes' => XipSignSdk::EnvelopePage,
+    'listSigningRequests' => XipSignSdk::SigningRequestPage,
     'searchEnvelopes' => XipSignSdk::EnvelopePage,
+    'signSigningRequest' => XipSignSdk::Signed,
     'voidEnvelope' => XipSignSdk::EnvelopeVoided
   }.freeze
 
@@ -47,7 +56,15 @@ class ContractTest < Minitest::Test
       'createEnvelopeFromTemplate' => lambda { |c, x|
         c.create_envelope_from_template(ID, 'template-1', body.call(x, XipSignSdk::CreateEnvelopeFromTemplate))
       },
-      'createDraft' => ->(c, x) { c.create_draft('draft-1', body.call(x, XipSignSdk::CreateDraft)) }
+      'createDraft' => ->(c, x) { c.create_draft('draft-1', body.call(x, XipSignSdk::CreateDraft)) },
+      'getConnection' => ->(c, _) { c.get_connection },
+      'listSigningRequests' => ->(c, _) { c.list_signing_requests(starting_after: 'cursor', limit: 20) },
+      'getSigningRequest' => ->(c, _) { c.get_signing_request(ID) },
+      'signSigningRequest' => lambda { |c, x|
+        c.sign_signing_request(ID, 'sign-1', body.call(x, XipSignSdk::SignSigningRequest))
+      },
+      'createWebhook' => ->(c, x) { c.create_webhook('webhook-1', body.call(x, XipSignSdk::CreateWebhook)) },
+      'deleteWebhook' => ->(c, _) { c.delete_webhook(ID) }
     }
   end
 
@@ -67,6 +84,13 @@ class ContractTest < Minitest::Test
     assert_equal offered.map { |id| method_of(id) }.sort, generated.sort
   end
 
+  def test_the_calls_that_take_a_connected_apps_token_are_these_six
+    taking = Contract.load.offered.select { |operation| operation[:takes_token] }
+
+    assert_equal %w[createWebhook deleteWebhook getConnection getSigningRequest listSigningRequests signSigningRequest],
+                 taking.map { |operation| operation[:id] }.sort
+  end
+
   def test_the_version_the_sdk_names_is_the_one_xip_version_takes
     document = Contract.load
 
@@ -82,13 +106,14 @@ class ContractTest < Minitest::Test
     document.offered.each do |operation|
       id = operation[:id]
       stand_in = StandIn.answering(operation[:success], operation[:example])
+      credential = operation[:takes_token] ? TOKEN : StandIn::KEY
 
-      answered = all.fetch(id).call(stand_in.client, operation[:request_example])
+      answered = all.fetch(id).call(stand_in.client(credential), operation[:request_example])
 
       assert_instance_of ANSWERS.fetch(id), answered, id
       assert_equal 1, stand_in.requests.size, id
       sent = stand_in.requests.first
-      assert_equal "Bearer #{StandIn::KEY}", sent.headers['Authorization'], id
+      assert_equal "Bearer #{credential}", sent.headers['Authorization'], id
       assert_equal [id, []], document.read_request(sent, XipSignSdk::API_VERSION), id
       assert_empty document.read_answer(operation, operation[:success], operation[:example]), id
     end
@@ -97,7 +122,9 @@ class ContractTest < Minitest::Test
   def test_each_body_the_webhooks_post_is_typed_by_the_sdk
     document = Contract.load
 
-    assert_equal %w[envelope.completed envelope.declined envelope.expired envelope.voided], document.webhooks.keys
+    assert_equal %w[envelope.completed envelope.declined envelope.expired envelope.voided recipient.approved
+                    recipient.handed_off recipient.signed],
+                 document.webhooks.keys
     document.webhooks.each_key do |name|
       example = JSON.parse(document.webhook_examples[name])
 
@@ -111,7 +138,7 @@ class ContractTest < Minitest::Test
 
   def test_a_required_member_is_null_only_where_the_document_lets_it_be
     document = Contract.load
-    read = document.offered.map do |operation|
+    read = document.offered.reject { |operation| operation[:example].empty? }.map do |operation|
       [operation[:id], ANSWERS.fetch(operation[:id]),
        raw.dig('paths', operation[:path], operation[:method].downcase, 'responses', operation[:success].to_s,
                'content', 'application/json', 'schema'),
@@ -124,6 +151,9 @@ class ContractTest < Minitest::Test
 
     read.each do |name, model, schema, example|
       required_of(schema, example).each do |path, member, lets_null|
+        # An event is never refused for its recipient_id, which webhook_test.rb holds.
+        next if member == 'recipient_id' && model == XipSignSdk::WebhookEvent
+
         at = "#{name} #{[*path, member].join('.')}"
         without = copy(example)
         without.dig_or_self(path).delete(member)
@@ -154,7 +184,7 @@ class ContractTest < Minitest::Test
     id, refused = Contract.load.read_request(sent, XipSignSdk::API_VERSION)
 
     assert_equal 'listEnvelopes', id
-    assert_equal ['Authorization is not one bearer key',
+    assert_equal ['Authorization is not one bearer token',
                   "Xip-Version is not #{XipSignSdk::API_VERSION}",
                   'query limit is past its maximum of 100',
                   'header Xip-Version is "2025-01-01", none of ["2026-09-26"]',

@@ -1,27 +1,28 @@
 # frozen_string_literal: true
 
-# The client your API key makes, over the generated code.
+# The client your API key or access token makes, over the generated code.
 
 require 'uri'
 
 module XipSignSdk
   # Calls XipSign's API. Every method of the API is a method of the client, named as the API's
-  # document names it. Each request carries your key as Authorization, and Xip-Version with the
-  # version of the document. A call that makes something takes the Idempotency-Key you make; the
-  # client makes up none. No redirect is followed.
+  # document names it. Each request carries your API key, or a connected app's access token, as
+  # Authorization, and Xip-Version with the version of the document. A call that makes something takes
+  # the Idempotency-Key you make; the client makes up none. No redirect is followed.
   class Client < XipSignApi
-    # @param api_key [String] your API key
-    # @param base_url [String] where the API answers: your key is sent to that address alone, over
-    #   https, or over http on localhost
+    # @param api_key [String] your API key, or the access token of an app a person connected to their
+    #   organization
+    # @param base_url [String] where the API answers: your key or token is sent to that address alone,
+    #   over https, or over http on localhost
     # @yieldparam config [XipSignSdk::Configuration] the client's own settings, before its first
     #   call
     # @raise [ArgumentError] if no key is given that a request can carry, or the base URL isn't
     #   https
     def initialize(api_key, base_url: ORIGIN)
-      # A key is printable ASCII with no space, whole.
+      # A key or a token is printable ASCII with no space, whole.
       unless api_key.is_a?(String) && api_key.b.match?(/\A[!-~]+\z/n)
-        raise ArgumentError, 'XipSign needs your API key: XipSignSdk::Client.new(api_key). ' \
-                             "Make one at #{API_KEYS_URL}."
+        raise ArgumentError, 'XipSign needs your API key or access token: ' \
+                             "XipSignSdk::Client.new(api_key). Make a key at #{API_KEYS_URL}."
       end
 
       address = address_of(base_url)
@@ -52,8 +53,8 @@ module XipSignSdk
       nil
     end
 
-    # The one place the API key is kept: inside the function that puts it on a request. No variable
-    # of the client holds it, so printing the client shows no key.
+    # The one place the key or token is kept: inside the function that puts it on a request. No
+    # variable of the client holds it, so printing the client shows neither.
     def bearing(api_key)
       ->(headers) { headers['Authorization'] = "Bearer #{api_key}" }
     end
@@ -69,6 +70,7 @@ module XipSignSdk
     end
 
     def call(env)
+      check_values(env.request_headers)
       url = env.url
       unless [url.scheme, url.host, url.port] == [@address.scheme.downcase, @address.host, @address.port]
         return @app.call(env)
@@ -87,6 +89,21 @@ module XipSignSdk
         @app.call(env)
       ensure
         env.request_headers = unsigned
+      end
+    end
+
+    private
+
+    # Each header's value is printable ASCII, from the space to the tilde, which is what the API
+    # takes, or nothing is sent: a line break in one would end the header and start another, and not
+    # every adapter refuses it. What is read is what would be sent, byte by byte. The words name the
+    # header, as a request writes its name, and never its value.
+    def check_values(headers)
+      headers.each do |name, value|
+        next if value.to_s.b.match?(/\A[ -~]*\z/n)
+
+        written = name.split('-').map(&:capitalize).join('-')
+        raise ArgumentError, "#{written} needs printable ASCII, with no line break in it."
       end
     end
   end

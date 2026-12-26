@@ -49,6 +49,14 @@
       ])
     end
 
+    {{#vendorExtensions.x-kinds}}
+    # The members each kind of the value has besides its kind, by the API's names: a known kind is
+    # held to its own.
+    def self.kinds
+      { {{{.}}} }
+    end
+
+    {{/vendorExtensions.x-kinds}}
     # @param [Hash] attributes
     def initialize(attributes = {})
       fail ArgumentError, '{{classname}} takes a Hash.' unless attributes.is_a?(Hash)

@@ -14,11 +14,14 @@ module XipSignSdk
 
     attr_accessor :email
 
+    attr_accessor :host_email
+
     # Attribute mapping from ruby-style variable name to JSON key.
     def self.attribute_map
       {
         :'name' => :'name',
-        :'email' => :'email'
+        :'email' => :'email',
+        :'host_email' => :'host_email'
       }
     end
 
@@ -36,7 +39,8 @@ module XipSignSdk
     def self.openapi_types
       {
         :'name' => :'String',
-        :'email' => :'String'
+        :'email' => :'String',
+        :'host_email' => :'String'
       }
     end
 
@@ -69,6 +73,10 @@ module XipSignSdk
       else
         self.email = nil
       end
+
+      if attributes.key?(:'host_email')
+        self.host_email = attributes[:'host_email']
+      end
     end
 
     # Refuses nil.
@@ -90,7 +98,8 @@ module XipSignSdk
       return true if self.equal?(o)
       self.class == o.class &&
           name == o.name &&
-          email == o.email
+          email == o.email &&
+          host_email == o.host_email
     end
 
     def eql?(o)
@@ -99,7 +108,7 @@ module XipSignSdk
 
     # Calculates hash code according to all attributes.
     def hash
-      [name, email].hash
+      [name, email, host_email].hash
     end
 
     # @param [Hash] attributes

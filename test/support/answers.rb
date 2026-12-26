@@ -26,8 +26,9 @@ module Answers
       'documents' => [{ 'id' => ID, 'name' => 'Closing agreement.pdf', 'content_type' => 'application/pdf',
                         'size_bytes' => 1, 'sha256' => '0' * 64 }],
       'recipients' => [{ 'id' => ID, 'order' => 1, 'name' => 'Jordan Reyes', 'email' => 'jordan.reyes@example.com',
-                         'role' => 'signer', 'status' => 'pending', 'signed_at' => nil, 'declined_at' => nil,
-                         'decline_reason' => nil }]
+                         'role' => 'signer', 'host_email' => nil, 'status' => 'pending', 'signed_at' => nil,
+                         'approved_at' => nil, 'declined_at' => nil, 'decline_reason' => nil,
+                         'handed_off_at' => nil, 'handed_off_to' => nil }]
     }.merge(changed)
   end
 

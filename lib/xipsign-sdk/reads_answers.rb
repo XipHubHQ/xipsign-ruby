@@ -34,6 +34,17 @@ module XipSignSdk
   # What the SDK does in the generated ApiClient's place, whose reading would give back nil, with no
   # error, for an empty answer, null and some others that are none.
   module ReadsAnswers
+    # A call with nothing to answer, as delete_webhook is, goes through with a 204 alone: any other
+    # success, as a gateway's page at 200 is, is an answer that can't be read.
+    def call_api(http_method, path, opts = {})
+      data, status, headers = super
+      if opts[:return_type].nil? && status != 204
+        raise ApiError.new(code: status, message: "The answer couldn't be read."), cause: nil
+      end
+
+      [data, status, headers]
+    end
+
     # Every answer is one JSON object. The generator's reading would take the first of several.
     def deserialize(response, return_type)
       raise TypeError unless JSON.parse(response.body.to_s.dup.force_encoding(Encoding::UTF_8)).is_a?(Hash)

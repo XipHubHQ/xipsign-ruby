@@ -36,9 +36,10 @@ class Contract
     @webhook_examples = hooks.to_h { |name, hook| [name, example(hook['post']['requestBody'])] }
   end
 
-  # The operations the SDK offers: each one an org's API key can call, by the document's security.
+  # The operations the SDK offers: each one a bearer token can call, an org's API key or the access
+  # token of a connected app, by the document's security.
   def offered
-    operations.select { |one| one[:takes_key] }
+    operations.select { |one| one[:takes_key] || one[:takes_token] }
   end
 
   # Reads a request, as the stand-in kept it, against the document, `version` the version its
@@ -50,7 +51,7 @@ class Contract
     return ['', ["#{verb} #{sent.url} is no operation of the document"]] if operation.nil?
 
     refused = []
-    refused << 'Authorization is not one bearer key' unless sent.headers['Authorization'].to_s.match?(/\ABearer \S+\z/)
+    refused << 'Authorization is not one bearer token' unless sent.headers['Authorization'].to_s.match?(/\ABearer \S+\z/)
     refused << "Xip-Version is not #{version}" unless sent.headers['Xip-Version'] == version
     refused.concat(parameters_refused(operation, url, sent))
     refused.concat(body_refused(operation, sent))
@@ -214,7 +215,8 @@ class Contract
       id: entry['operationId'],
       method: method.upcase,
       path: route,
-      takes_key: security.size == 1 && security[0].key?('bearerAuth'),
+      takes_key: security == [{ 'bearerAuth' => [] }],
+      takes_token: security == [{ 'appToken' => [] }],
       parameters: given.to_h { |parameter| [[parameter['in'], parameter['name']], parameter] }.values,
       names: route.scan(/\{([^}]+)\}/).flatten,
       pattern: Regexp.new("\\A#{parts.join('([^/]+)')}\\z"),
